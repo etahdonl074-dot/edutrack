@@ -83,4 +83,42 @@ $("sl").innerHTML='<table><tr><th>الرقم</th><th>الاسم</th><th>القس
 function delAtt(id){var b=event.target;if(b.dataset.c!=="1"){b.dataset.c="1";b.textContent="تأكيد؟";return}db.collection("attendance").doc(id).delete()}
 function delStu(id){if(!S.students.some(function(s){return s.id===id}))return;var b=event.target;if(b.dataset.c!=="1"){b.dataset.c="1";b.textContent="تأكيد؟";return}
 db.collection("students").doc(id).delete()}
-function histList(){var d=$("hd").value,q=$("hq").value.trim();var r=S.att.filter(function(x){return(!d||x.date===d)&&(!q||x.sid===q)}).slice().reverse();var s=q?find
+function histList(){var d=$("hd").value,q=$("hq").value.trim();var r=S.att.filter(function(x){return(!d||x.date===d)&&(!q||x.sid===q)}).slice().reverse();var s=q?find(q):null;var h="";
+if(s){var ss=sessions().length,p=S.att.filter(function(x){return x.sid===q}).length;h='<p><b>'+esc(s.name)+'</b>: حضور '+p+' من '+ss+' ('+(ss?Math.round(p/ss*100):0)+'%)</p>'}
+$("hl").innerHTML=h+(r.length?'<table><tr><th>التاريخ</th><th>الرقم</th><th>الاسم</th><th>المحاضرة</th><th>الوقت</th>'+(role==="admin"?'<th></th>':"")+'</tr>'+r.slice(0,300).map(function(x){return '<tr><td>'+x.date+'</td><td>'+esc(x.sid)+'</td><td>'+esc((find(x.sid)||{}).name||"-")+'</td><td>'+esc(x.lecture)+'</td><td>'+x.time+'</td>'+(role==="admin"?'<td><button class="btn s" onclick="delAtt(\''+esc(x.date+"_"+x.lecture.replace(/\//g,"-")+"_"+x.sid)+'\')">حذف</button></td>':"")+'</tr>'}).join("")+'</table>':'<p class="note">لا توجد نتائج.</p>')}
+function repr(){var ss=sessions().sort().reverse(),tot=S.students.length;
+var daily=ss.map(function(k){var n=S.att.filter(function(x){return x.date+"|"+x.lecture===k}).length,p=k.split("|");return '<tr><td>'+p[0]+'</td><td>'+esc(p[1])+'</td><td>'+n+'</td><td>'+(tot-n)+'</td><td>'+(tot?Math.round(n/tot*100):0)+'%</td></tr>'}).join("");
+var per=S.students.map(function(s){var p=S.att.filter(function(x){return x.sid===s.id}).length;return{s:s,p:p,a:ss.length-p}}).sort(function(x,y){return y.a-x.a}).map(function(o){return '<tr><td>'+esc(o.s.id)+'</td><td>'+esc(o.s.name)+'</td><td>'+o.p+'</td><td>'+o.a+'</td><td>'+(ss.length?Math.round(o.p/ss.length*100):0)+'%</td></tr>'}).join("");
+$("app").innerHTML='<div class="card"><h2>تقرير المحاضرات</h2><div class="sc"><table><tr><th>التاريخ</th><th>المحاضرة</th><th>حاضر</th><th>غائب</th><th>النسبة</th></tr>'+(daily||'<tr><td colspan="5">لا توجد بيانات</td></tr>')+'</table></div></div><div class="card"><h2>تقرير الطلاب (الأكثر غياباً أولاً)</h2><div class="sc"><table><tr><th>الرقم</th><th>الاسم</th><th>حضور</th><th>غياب</th><th>النسبة</th></tr>'+per+'</table></div></div>'}
+function sendReg(){var id=$("r1").value.trim(),n=$("r2").value.trim(),m=$("rm");
+if(!id||!n||id.indexOf("/")>-1){m.className="msg er";m.textContent="الرقم الجامعي والاسم مطلوبان";return}
+db.collection("students").doc(id).set({id:id,name:n,dept:$("r3").value.trim(),level:$("r4").value.trim(),self:true,ts:firebase.firestore.FieldValue.serverTimestamp()}).then(function(){m.className="msg ok";m.textContent="تم تسجيل بياناتك بنجاح";["r1","r2","r3","r4"].forEach(function(i){$(i).value=""})}).catch(function(){m.className="msg er";m.textContent="تعذر التسجيل: الرقم الجامعي مسجل مسبقاً أو البيانات غير صحيحة"})}
+function admBox(){$("adm").innerHTML='<div class="card"><h2>رابط تسجيل الطلاب</h2><p class="note">رابط تسجيل الطلاب: <b dir="ltr" style="user-select:all">'+location.origin+location.pathname+'#register</b></p></div><div class="card"><h2>استيراد طلاب دفعة واحدة</h2><p class="note">الصق سطراً لكل طالب: الرقم، الاسم، القسم، المستوى (بفاصلة أو منسوخة من Excel)، بدون صف العناوين.</p><textarea id="imp" rows="6"></textarea><button class="btn" onclick="imp()">استيراد</button><div id="m2" class="msg"></div></div>';regsList()}
+function regsList(){var r=S.regs||[];if(!$("rn"))return;$("rn").textContent=r.length;
+$("rl").innerHTML=r.length?'<button class="btn" onclick="apprAll()">قبول الكل</button><table><tr><th>الرقم</th><th>الاسم</th><th>القسم</th><th>المستوى</th><th></th></tr>'+r.map(function(x){return '<tr><td>'+esc(x.id)+'</td><td>'+esc(x.name)+'</td><td>'+esc(x.dept)+'</td><td>'+esc(x.level)+'</td><td><button class="btn" onclick="appr(\''+esc(x.id)+'\')">قبول</button> <button class="btn s" onclick="rej(\''+esc(x.id)+'\')">رفض</button></td></tr>'}).join("")+'</table>':'<p class="note">لا توجد طلبات.</p>'}
+function apprBatch(list){var ps=[];for(var i=0;i<list.length;i+=200){var b=db.batch();list.slice(i,i+200).forEach(function(r){b.set(db.collection("students").doc(r.id),{id:r.id,name:r.name,dept:r.dept,level:r.level});b.delete(db.collection("registrations").doc(r.id))});ps.push(b.commit())}return Promise.all(ps)}
+function appr(id){apprBatch(S.regs.filter(function(x){return x.id===id}))}
+function apprAll(){apprBatch(S.regs.slice())}
+function rej(id){db.collection("registrations").doc(id).delete()}
+function imp(){var m=$("m2"),rows=[];$("imp").value.split(/\r?\n/).forEach(function(l){var p=l.split(/\t|,|;|،/).map(function(x){return x.trim()});if(p.length>=2&&p[0]&&p[1]&&p[0].indexOf("/")<0)rows.push({id:p[0],name:p[1],dept:p[2]||"",level:p[3]||""})});
+if(!rows.length){m.className="msg er";m.textContent="لا توجد صفوف صالحة";return}
+var ps=[];for(var i=0;i<rows.length;i+=400){var b=db.batch();rows.slice(i,i+400).forEach(function(r){b.set(db.collection("students").doc(r.id),r)});ps.push(b.commit())}
+Promise.all(ps).then(function(){m.className="msg ok";m.textContent="تم استيراد "+rows.length+" طالب";$("imp").value=""}).catch(function(e){m.className="msg er";m.textContent="تعذر الاستيراد: "+e.message})}
+function toast(t){var e=$("toast");e.textContent=t;e.style.display="block";setTimeout(function(){e.style.display="none"},7000)}
+function newSelf(){return S.students.filter(function(x){return x.self&&x.ts&&x.ts.toMillis&&Date.now()-x.ts.toMillis()<864e5}).length}
+function refresh(){if(tab==="stu"){stuList();if(role==="admin")regsList()}else if(tab==="hist")histList();else if(tab==="take")todayList();else render()}
+function show(on){["nav","app","out"].forEach(function(i){$(i).classList.toggle("hide",!on)});$("login").classList.toggle("hide",on)}
+function doLogin(){var m=$("lm");auth.signInWithEmailAndPassword($("em").value.trim(),$("pw").value).catch(function(){m.className="msg er";m.textContent="بيانات الدخول غير صحيحة"})}
+function listen(){var first=true;unsubs.push(db.collection("students").onSnapshot(function(q){if(!first&&role==="admin")q.docChanges().forEach(function(c){var d=c.doc.data();if(c.type==="added"&&d.self&&!c.doc.metadata.hasPendingWrites)toast("تسجيل جديد: "+d.name+" ("+d.id+")")});first=false;S.students=q.docs.map(function(d){return d.data()}).sort(function(a,b){return a.id>b.id?1:-1});refresh()}));
+unsubs.push(db.collection("attendance").onSnapshot(function(q){S.att=q.docs.map(function(d){return d.data()}).sort(function(a,b){return(a.date+a.time)>(b.date+b.time)?1:-1});refresh()}))}
+function boot(){
+if(cfg.apiKey==="YOUR_API_KEY"){$("login").classList.remove("hide");$("login").innerHTML='<h2>الإعداد مطلوب</h2><p>ضع إعدادات Firebase داخل المتغير cfg في الملف.</p>';return}
+firebase.initializeApp(cfg);auth=firebase.auth();db=firebase.firestore();
+if(location.hash==="#register"){$("reg").classList.remove("hide");return}
+auth.onAuthStateChanged(function(u){unsubs.forEach(function(f){f()});unsubs=[];
+if(!u){show(false);return}
+db.collection("users").doc(u.email.toLowerCase()).get().then(function(d){if(!d.exists){var m=$("lm");m.className="msg er";m.textContent="حسابك غير مصرح له بالدخول";auth.signOut();return}role=d.data().role;show(true);nav();render();listen()}).catch(function(){auth.signOut()});})}
+boot();
+</script>
+</body>
+</html>
