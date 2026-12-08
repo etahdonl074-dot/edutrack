@@ -1,0 +1,86 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>EduTrack – نظام حضور الطلاب</title>
+<style>
+:root{--bg:#f5f7fb;--card:#fff;--tx:#17202e;--mu:#667085;--pr:#2457d6;--ok:#12805c;--er:#c0392b;--bd:#dfe4ee;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}
+@media(prefers-color-scheme:dark){:root:not([data-theme="light"]){--bg:#10141c;--card:#1a2030;--tx:#e8ecf4;--mu:#9aa5b8;--pr:#6f93ff;--ok:#3ecf9b;--er:#ff7b6b;--bd:#2a3347;color-scheme:dark}}
+:root[data-theme="dark"]{--bg:#10141c;--card:#1a2030;--tx:#e8ecf4;--mu:#9aa5b8;--pr:#6f93ff;--ok:#3ecf9b;--er:#ff7b6b;--bd:#2a3347;color-scheme:dark}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--tx);font-family:"Segoe UI",Tahoma,Arial,sans-serif;line-height:1.6}
+header{padding:14px 16px;background:var(--card);border-bottom:1px solid var(--bd)}
+header b{font-size:20px;color:var(--pr)}header span{color:var(--mu);font-size:13px;margin-inline-start:8px}
+nav{display:flex;gap:6px;overflow-x:auto;padding:10px 12px;background:var(--card);border-bottom:1px solid var(--bd)}
+nav button{flex:none;border:1px solid var(--bd);background:none;color:var(--tx);padding:8px 14px;border-radius:20px;font:inherit;cursor:pointer}
+nav button.on{background:var(--pr);color:#fff;border-color:var(--pr)}
+main{max-width:900px;margin:0 auto;padding:14px}
+.card{background:var(--card);border:1px solid var(--bd);border-radius:12px;padding:14px;margin-bottom:14px}
+h2{margin:0 0 10px;font-size:17px}
+.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(130px,1fr));gap:10px}
+.stat{text-align:center}.stat b{display:block;font-size:28px;color:var(--pr)}.stat span{color:var(--mu);font-size:13px}
+input,select,textarea{width:100%;padding:10px;border:1px solid var(--bd);border-radius:8px;background:var(--bg);color:var(--tx);font:inherit;margin-bottom:8px}
+.row{display:flex;gap:8px;flex-wrap:wrap}.row>*{flex:1;min-width:120px}
+.btn{background:var(--pr);color:#fff;border:0;padding:10px 16px;border-radius:8px;font:inherit;cursor:pointer}
+.btn.s{background:none;color:var(--er);border:1px solid var(--bd);padding:4px 10px}
+.msg{padding:10px;border-radius:8px;margin:8px 0;display:none}
+.msg.ok{display:block;background:color-mix(in srgb,var(--ok) 18%,transparent);color:var(--ok)}
+.msg.er{display:block;background:color-mix(in srgb,var(--er) 18%,transparent);color:var(--er)}
+.sc{overflow-x:auto}table{width:100%;border-collapse:collapse;font-size:14px}
+th,td{padding:8px;text-align:start;border-bottom:1px solid var(--bd);white-space:nowrap}th{color:var(--mu);font-weight:600}
+.note{color:var(--mu);font-size:12px}
+.hide{display:none}
+footer{text-align:center;color:var(--mu);font-size:13px;padding:16px;direction:ltr}
+</style>
+</head>
+<body>
+<header><button class="btn s hide" id="out" onclick="auth.signOut()" style="float:left">خروج</button><b>EduTrack</b><span>نظام إدارة حضور وغياب الطلاب</span></header>
+<div id="login" class="card hide" style="max-width:380px;margin:30px auto"><h2>تسجيل دخول المسؤول</h2><input id="em" type="email" placeholder="البريد الإلكتروني" dir="ltr"><input id="pw" type="password" placeholder="كلمة المرور" dir="ltr"><button class="btn" onclick="doLogin()">دخول</button><div id="lm" class="msg"></div></div>
+<div id="reg" class="card hide" style="max-width:420px;margin:30px auto"><h2>تسجيل بيانات الطالب</h2><input id="r1" inputmode="numeric" placeholder="الرقم الجامعي"><input id="r2" placeholder="الاسم الكامل"><input id="r3" placeholder="القسم"><input id="r4" placeholder="المستوى"><button class="btn" onclick="sendReg()">إرسال</button><div id="rm" class="msg"></div><p class="note">استخدم رقمك الجامعي الصحيح.</p></div>
+<div id="toast" class="msg ok" style="position:fixed;bottom:calc(16px + env(safe-area-inset-bottom,0px));left:16px;right:16px;z-index:9;display:none"></div>
+<nav id="nav" class="hide"></nav>
+<main id="app" class="hide"></main>
+<footer>© Esmat Ahmed 2026</footer>
+<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-auth-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore-compat.js"></script>
+<script>
+var TABS=[["dash","الرئيسية"],["take","تسجيل الحضور"],["stu","الطلاب"],["hist","سجل الحضور"],["rep","التقارير"]];
+var cfg={apiKey:"AIzaSyBNziE10AFY7fbLTxdGCfWdkuPcR7FUsdU",authDomain:"edutrack-99f5b.firebaseapp.com",projectId:"edutrack-99f5b",storageBucket:"edutrack-99f5b.firebasestorage.app",messagingSenderId:"18145256004",appId:"1:18145256004:web:e96144d096c98fd80cd211"};
+var S={students:[],att:[],regs:[]},tab="dash",pending=null,auth,db,unsubs=[],role="";
+function esc(t){return String(t).replace(/[&<>"]/g,function(c){return{"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]})}
+function today(){var d=new Date();return d.getFullYear()+"-"+("0"+(d.getMonth()+1)).slice(-2)+"-"+("0"+d.getDate()).slice(-2)}
+function find(id){return S.students.filter(function(s){return s.id===id})[0]}
+function sessions(){var m={};S.att.forEach(function(a){m[a.date+"|"+a.lecture]=1});return Object.keys(m)}
+function nav(){document.getElementById("nav").innerHTML=TABS.map(function(t){return '<button class="'+(t[0]===tab?"on":"")+'" onclick="go(\''+t[0]+'\')">'+t[1]+'</button>'}).join("")}
+function go(t){tab=t;pending=null;nav();render()}
+function $(i){return document.getElementById(i)}
+function msg(t,k){var m=$("m");m.className="msg "+k;m.textContent=t}
+function render(){var a=$("app");
+if(tab==="dash"){var td=S.att.filter(function(x){return x.date===today()}).length;
+a.innerHTML='<div class="grid"><div class="card stat"><b>'+S.students.length+'</b><span>عدد الطلاب</span></div><div class="card stat"><b>'+newSelf()+'</b><span>سجّلوا ذاتياً (24 ساعة)</span></div><div class="card stat"><b>'+td+'</b><span>حضور اليوم</span></div><div class="card stat"><b>'+sessions().length+'</b><span>عدد المحاضرات</span></div><div class="card stat"><b>'+S.att.length+'</b><span>إجمالي السجلات</span></div></div><div class="card"><h2>ابدأ من هنا</h2><p>1) أضف الطلاب من صفحة «الطلاب».<br>2) سجّل الحضور بالرقم الجامعي من «تسجيل الحضور».<br>3) راجع النتائج في «التقارير».</p><p class="note">البيانات محفوظة سحابياً في Firebase ويراها كل المسؤولين لحظياً.</p></div>'}
+if(tab==="take"){a.innerHTML='<div class="card"><h2>تسجيل الحضور</h2><div class="row"><input type="date" id="d" value="'+today()+'"><input id="l" placeholder="اسم المحاضرة" value="محاضرة 1"></div><div class="row"><input id="id" inputmode="numeric" placeholder="الرقم الجامعي" autofocus><button class="btn" onclick="lookup()">بحث</button></div><div id="m" class="msg"></div><div id="p"></div></div><div class="card"><h2>سجلات اليوم</h2><div class="sc" id="tl"></div></div>';
+$("id").addEventListener("keydown",function(e){if(e.key==="Enter")lookup()});todayList()}
+if(tab==="stu"){a.innerHTML='<div id="adm"></div><div class="card"><h2>إضافة طالب</h2><div class="row"><input id="a1" placeholder="الرقم الجامعي"><input id="a2" placeholder="الاسم الكامل"></div><div class="row"><input id="a3" placeholder="القسم"><input id="a4" placeholder="المستوى"></div><button class="btn" onclick="addStu()">إضافة</button><div id="m" class="msg"></div></div><div class="card"><h2>قائمة الطلاب</h2><input id="q" placeholder="بحث بالاسم أو الرقم" oninput="stuList()"><div class="sc" id="sl"></div></div>';if(role!=="admin"){a.firstChild.remove();a.firstChild.remove()}else admBox();stuList()}
+if(tab==="hist"){a.innerHTML='<div class="card"><h2>سجل الحضور</h2><div class="row"><input type="date" id="hd" onchange="histList()"><input id="hq" placeholder="الرقم الجامعي" oninput="histList()"></div><div class="sc" id="hl"></div></div>';histList()}
+if(tab==="rep"){repr()}}
+function lookup(){var id=$("id").value.trim(),s=find(id),p=$("p");p.innerHTML="";pending=null;
+if(!id)return;if(!s){msg("الرقم الجامعي غير موجود","er");return}
+var d=$("d").value,l=$("l").value.trim();
+if(S.att.some(function(x){return x.sid===id&&x.date===d&&x.lecture===l})){msg("تم تسجيل "+s.name+" مسبقاً في هذه المحاضرة","er");return}
+pending=s;msg("تم العثور على الطالب","ok");p.innerHTML='<p><b>'+esc(s.name)+'</b> — '+esc(s.dept)+' / مستوى '+esc(s.level)+'</p><button class="btn" onclick="confirmAtt()">تأكيد تسجيل الحضور</button>'}
+function confirmAtt(){if(!pending)return;var d=$("d").value,l=$("l").value.trim();
+db.collection("attendance").doc(d+"_"+l.replace(/\//g,"-")+"_"+pending.id).set({sid:pending.id,date:d,lecture:l,time:new Date().toTimeString().slice(0,5),status:"Present",by:auth.currentUser.email,ts:firebase.firestore.FieldValue.serverTimestamp()}).catch(function(e){msg("تعذر الحفظ: "+e.message,"er")});
+var n=pending.name;pending=null;$("p").innerHTML="";$("id").value="";$("id").focus();msg("تم تسجيل حضور "+n,"ok");todayList()}
+function todayList(){var d=$("d")?$("d").value:today();var r=S.att.filter(function(x){return x.date===d}).reverse();
+$("tl").innerHTML=r.length?'<table><tr><th>الرقم</th><th>الاسم</th><th>المحاضرة</th><th>الوقت</th></tr>'+r.map(function(x){return '<tr><td>'+esc(x.sid)+'</td><td>'+esc((find(x.sid)||{}).name||"-")+'</td><td>'+esc(x.lecture)+'</td><td>'+x.time+'</td></tr>'}).join("")+'</table>':'<p class="note">لا توجد سجلات.</p>'}
+function addStu(){var id=$("a1").value.trim(),n=$("a2").value.trim();if(!id||!n){msg("الرقم والاسم مطلوبان","er");return}
+if(find(id)){msg("الرقم الجامعي مستخدم من قبل","er");return}
+db.collection("students").doc(id).set({id:id,name:n,dept:$("a3").value.trim(),level:$("a4").value.trim()}).then(function(){msg("تمت إضافة الطالب","ok")}).catch(function(e){msg("تعذر الحفظ: "+e.message,"er")})}
+function stuList(){var q=($("q").value||"").trim();var r=S.students.filter(function(s){return !q||s.id.indexOf(q)>-1||s.name.indexOf(q)>-1});
+$("sl").innerHTML='<table><tr><th>الرقم</th><th>الاسم</th><th>القسم</th><th>المستوى</th><th></th></tr>'+r.map(function(s){return '<tr><td>'+esc(s.id)+'</td><td>'+esc(s.name)+'</td><td>'+esc(s.dept)+'</td><td>'+esc(s.level)+'</td><td>'+(role==="admin"?'<button class="btn s" onclick="delStu(\''+esc(s.id)+'\')">حذف</button>':"")+'</td></tr>'}).join("")+'</table>'}
+function delAtt(id){var b=event.target;if(b.dataset.c!=="1"){b.dataset.c="1";b.textContent="تأكيد؟";return}db.collection("attendance").doc(id).delete()}
+function delStu(id){if(!S.students.some(function(s){return s.id===id}))return;var b=event.target;if(b.dataset.c!=="1"){b.dataset.c="1";b.textContent="تأكيد؟";return}
+db.collection("students").doc(id).delete()}
+function histList(){var d=$("hd").value,q=$("hq").value.trim();var r=S.att.filter(function(x){return(!d||x.date===d)&&(!q||x.sid===q)}).slice().reverse();var s=q?find
